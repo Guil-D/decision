@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DecisionTwin — Démonstrateur</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: #f5f6f8;
+  color: #1a1d23;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── HEADER ── */
+.header {
+  background: #fff;
+  border-bottom: 1px solid #e8eaed;
+  padding: 0 40px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky; top: 0; z-index: 10;
+}
+.logo { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.logo-dot { width: 8px; height: 8px; border-radius: 50%; background: #4f46e5; }
+.step-indicator { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #6b7280; }
+.step-pip { width: 24px; height: 4px; border-radius: 99px; background: #e8eaed; transition: background .3s; }
+.step-pip.done { background: #4f46e5; }
+.step-pip.active { background: #818cf8; }
+
+/* ── MAIN ── */
+.page { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; }
+
+.step-panel { display: none; width: 100%; max-width: 720px; animation: fadeUp .3s ease; }
+.step-panel.active { display: block; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+.step-label { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #9ca3af; margin-bottom: 8px; }
+.step-title { font-size: 28px; font-weight: 700; color: #111827; margin-bottom: 6px; line-height: 1.2; }
+.step-subtitle { font-size: 15px; color: #6b7280; margin-bottom: 32px; line-height: 1.5; }
+
+/* CARDS */
+.cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 32px; }
+.card { background: #fff; border: 2px solid #e8eaed; border-radius: 14px; padding: 20px; cursor: pointer; transition: all .2s; }
+.card:hover { border-color: #c7d2fe; background: #fafbff; }
+.card.selected { border-color: #4f46e5; background: #eef2ff; }
+.card-emoji { font-size: 28px; margin-bottom: 10px; display: block; }
+.card-title { font-size: 15px; font-weight: 600; color: #111827; margin-bottom: 4px; }
+.card-desc { font-size: 13px; color: #6b7280; line-height: 1.5; }
+.card-tag { display: inline-block; margin-top: 10px; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: #f3f4f6; color: #6b7280; }
+.card.selected .card-tag { background: #e0e7ff; color: #4f46e5; }
+
+/* ROLES */
+.roles-wrap { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 32px; }
+.role-pill { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 99px; border: 2px solid #e8eaed; background: #fff; cursor: pointer; transition: all .15s; font-size: 14px; font-weight: 500; color: #374151; user-select: none; }
+.role-pill:hover { border-color: #c7d2fe; }
+.role-pill.active { border-color: #4f46e5; background: #eef2ff; color: #4338ca; }
+.role-emoji { font-size: 18px; }
+
+/* BUTTONS */
+.btn-row { display: flex; gap: 10px; align-items: center; }
+.btn { padding: 13px 28px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; transition: all .2s; font-family: 'Inter', sans-serif; }
+.btn-primary { background: #4f46e5; color: #fff; }
+.btn-primary:hover { background: #4338ca; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(79,70,229,.3); }
+.btn-primary:disabled { opacity: .4; pointer-events: none; }
+.btn-ghost { background: transparent; color: #6b7280; border: 1px solid #e8eaed; }
+.btn-ghost:hover { background: #f9fafb; color: #374151; }
+
+/* ══════════════════════════════
+   THINKING — reworked
+══════════════════════════════ */
+.thinking-wrap { display: flex; flex-direction: column; gap: 0; }
+
+.twin-thinking-block {
+  background: #fff;
+  border: 1px solid #e8eaed;
+  border-radius: 14px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  transition: box-shadow .2s;
+}
+.twin-thinking-block.active-block { box-shadow: 0 0 0 2px #818cf8; }
+.twin-thinking-block.done-block { opacity: .65; }
+
+.twin-thinking-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 18px;
+}
+.twin-th-avatar { font-size: 20px; }
+.twin-th-name { font-size: 14px; font-weight: 600; }
+.twin-th-role { font-size: 12px; color: #9ca3af; margin-top: 1px; }
+.twin-th-status {
+  margin-left: auto;
+  font-size: 12px; font-weight: 500;
+  display: flex; align-items: center; gap: 6px;
+  color: #9ca3af;
+}
+.twin-th-status.thinking { color: #4f46e5; }
+.twin-th-status.done { color: #10b981; }
+
+.twin-th-steps {
+  border-top: 1px solid #f3f4f6;
+  padding: 12px 18px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.th-step {
+  display: flex; align-items: flex-start; gap: 10px;
+  font-size: 12px; color: #d1d5db;
+  transition: color .3s;
+}
+.th-step.active { color: #4f46e5; }
+.th-step.done { color: #374151; }
+
+.th-step-icon { font-size: 13px; width: 18px; flex-shrink: 0; margin-top: 1px; }
+.th-step-body { flex: 1; }
+.th-step-label { font-weight: 500; margin-bottom: 2px; }
+.th-step-detail { font-size: 11px; color: #9ca3af; }
+
+.th-step-bar { height: 3px; background: #f3f4f6; border-radius: 99px; overflow: hidden; margin-top: 5px; }
+.th-step-fill { height: 100%; background: #4f46e5; border-radius: 99px; width: 0%; transition: width .8s ease; }
+.th-step-fill.done { background: #10b981; width: 100%; }
+
+.doc-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.doc-chip {
+  font-size: 10px; background: #f3f4f6; color: #6b7280;
+  padding: 2px 7px; border-radius: 99px; border: 1px solid #e5e7eb;
+  opacity: 0; transform: translateY(3px);
+  transition: opacity .3s, transform .3s;
+}
+.doc-chip.visible { opacity: 1; transform: translateY(0); }
+
+.pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: #4f46e5; animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+.check-dot { width: 16px; height: 16px; border-radius: 50%; background: #d1fae5; color: #065f46; font-size: 10px; display: flex; align-items: center; justify-content: center; }
+
+/* PROGRESS BAR overall */
+.overall-progress { margin-bottom: 20px; }
+.op-label { font-size: 12px; color: #9ca3af; margin-bottom: 6px; display: flex; justify-content: space-between; }
+.op-track { height: 5px; background: #e8eaed; border-radius: 99px; overflow: hidden; }
+.op-fill { height: 100%; background: #4f46e5; border-radius: 99px; width: 0%; transition: width .6s ease; }
+
+/* ── RESULTS ── */
+.results-header { text-align: center; margin-bottom: 28px; }
+.consensus-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px; border-radius: 99px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.consensus-high { background: #d1fae5; color: #065f46; }
+.consensus-med { background: #fef3c7; color: #92400e; }
+.consensus-low { background: #fee2e2; color: #991b1b; }
+.tension-bar { max-width: 400px; margin: 0 auto 8px; height: 8px; background: #f3f4f6; border-radius: 99px; overflow: hidden; }
+.tension-fill { height: 100%; border-radius: 99px; transition: width 1.2s cubic-bezier(.4,0,.2,1); width: 0%; }
+
+.results-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+
+/* TWIN CARD */
+.twin-result {
+  background: #fff; border: 1px solid #e8eaed; border-radius: 14px;
+  overflow: hidden; cursor: pointer; transition: all .2s;
+}
+.twin-result:hover { box-shadow: 0 4px 20px rgba(0,0,0,.1); transform: translateY(-2px); border-color: #c7d2fe; }
+.twin-top { padding: 16px 16px 12px; border-bottom: 1px solid #f3f4f6; }
+.twin-role { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
+.twin-stance-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; margin-top: 6px; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-yellow { background: #fef3c7; color: #92400e; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.twin-body { padding: 14px 16px; }
+.twin-quote { font-size: 12px; color: #374151; line-height: 1.6; font-style: italic; border-left: 3px solid #e5e7eb; padding-left: 10px; margin-bottom: 10px; }
+.twin-see-more { font-size: 11px; color: #4f46e5; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+
+/* DIVS */
+.divergence-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; }
+.div-title { font-size: 13px; font-weight: 600; color: #92400e; margin-bottom: 10px; }
+.div-item { font-size: 13px; color: #78350f; display: flex; gap: 8px; padding: 4px 0; }
+.align-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; }
+.align-title { font-size: 13px; font-weight: 600; color: #14532d; margin-bottom: 10px; }
+.align-item { font-size: 13px; color: #166534; display: flex; gap: 8px; padding: 4px 0; }
+
+.restart-row { text-align: center; padding: 8px 0; }
+
+/* ══════════════════════════════
+   DRAWER
+══════════════════════════════ */
+.drawer-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.35);
+  z-index: 100; display: none; cursor: pointer;
+  animation: fadeIn .2s ease;
+}
+.drawer-overlay.open { display: block; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+.drawer {
+  position: fixed; top: 0; right: -560px; width: 540px; height: 100vh;
+  background: #fff; z-index: 101;
+  box-shadow: -8px 0 40px rgba(0,0,0,.15);
+  transition: right .3s cubic-bezier(.4,0,.2,1);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.drawer.open { right: 0; }
+
+.drawer-header {
+  padding: 24px 24px 20px;
+  border-bottom: 1px solid #f3f4f6;
+  display: flex; align-items: flex-start; gap: 14px;
+  flex-shrink: 0;
+}
+.drawer-avatar { font-size: 36px; }
+.drawer-header-info { flex: 1; }
+.drawer-role { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
+.drawer-name { font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 4px; }
+.drawer-close {
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e8eaed;
+  background: #f9fafb; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-size: 16px; color: #6b7280; transition: all .15s; flex-shrink: 0;
+}
+.drawer-close:hover { background: #f3f4f6; color: #111827; }
+
+.drawer-body { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 24px; }
+
+.drawer-section-title {
+  font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  color: #9ca3af; margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+}
+.drawer-section-title::after { content: ''; flex: 1; height: 1px; background: #f3f4f6; }
+
+/* stance big */
+.stance-big {
+  display: flex; align-items: center; gap: 16px;
+  padding: 16px 18px; border-radius: 12px; border: 1px solid;
+}
+.stance-big-icon { font-size: 28px; }
+.stance-big-label { font-size: 15px; font-weight: 700; }
+.stance-big-desc { font-size: 13px; margin-top: 2px; }
+
+/* quote block */
+.drawer-quote {
+  background: #f9fafb; border-left: 3px solid #4f46e5;
+  padding: 14px 16px; border-radius: 0 10px 10px 0;
+  font-size: 14px; line-height: 1.7; color: #374151; font-style: italic;
+}
+
+/* reasoning timeline */
+.reasoning-timeline { display: flex; flex-direction: column; gap: 0; }
+.rt-item { display: flex; gap: 14px; }
+.rt-left { display: flex; flex-direction: column; align-items: center; }
+.rt-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+.rt-line { width: 2px; flex: 1; background: #f3f4f6; margin: 4px 0; min-height: 16px; }
+.rt-right { flex: 1; padding-bottom: 16px; }
+.rt-step-name { font-size: 13px; font-weight: 600; color: #111827; margin-bottom: 4px; }
+.rt-step-detail { font-size: 12px; color: #6b7280; line-height: 1.5; margin-bottom: 6px; }
+
+/* docs consulted */
+.doc-list { display: flex; flex-direction: column; gap: 8px; }
+.doc-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px; border: 1px solid #e8eaed;
+  border-radius: 10px; background: #fafafa;
+}
+.doc-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+.doc-info {}
+.doc-name { font-size: 13px; font-weight: 500; color: #111827; }
+.doc-meta { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+.doc-finding { font-size: 12px; color: #4f46e5; margin-top: 4px; font-style: italic; }
+
+/* key points */
+.key-points { display: flex; flex-direction: column; gap: 8px; }
+.kp-item { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: #374151; line-height: 1.5; }
+.kp-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+
+/* tensions */
+.tension-item { padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.5; margin-bottom: 6px; display: flex; gap: 8px; }
+.tension-with { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
+.tension-ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    DecisionTwin
+    <span style="font-size:11px;font-weight:400;color:#9ca3af;margin-left:4px;">Démonstrateur</span>
+  </div>
+  <div class="step-indicator">
+    <div class="step-pip active" id="pip1"></div>
+    <div class="step-pip" id="pip2"></div>
+    <div class="step-pip" id="pip3"></div>
+    <div class="step-pip" id="pip4"></div>
+    <span id="stepLabel" style="margin-left:6px;">Étape 1 / 4</span>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- STEP 1 -->
+  <div class="step-panel active" id="step1">
+    <div class="step-label">Étape 1 · Décision</div>
+    <div class="step-title">Quelle décision simuler ?</div>
+    <div class="step-subtitle">Choisissez le scénario stratégique à soumettre à vos jumeaux décisionnels.</div>
+    <div class="cards-grid">
+      <div class="card" onclick="selectScenario(0,this)">
+        <span class="card-emoji">🚀</span>
+        <div class="card-title">Lancer un nouveau produit</div>
+        <div class="card-desc">Développer et lancer une nouvelle offre sur le marché en 9 mois. Budget : 4,2M€.</div>
+        <span class="card-tag">Croissance</span>
+      </div>
+      <div class="card" onclick="selectScenario(1,this)">
+        <span class="card-emoji">✂️</span>
+        <div class="card-title">Réduire les coûts de 18%</div>
+        <div class="card-desc">Programme d'optimisation opérationnelle sur 6 mois. Cible : 2,1M€ d'économies.</div>
+        <span class="card-tag">Optimisation</span>
+      </div>
+      <div class="card" onclick="selectScenario(2,this)">
+        <span class="card-emoji">⚡</span>
+        <div class="card-title">Accélérer la roadmap tech</div>
+        <div class="card-desc">Augmenter la vélocité de livraison de +40% en 12 mois. Investissement : 1,8M€.</div>
+        <span class="card-tag">Technologie</span>
+      </div>
+      <div class="card" onclick="selectScenario(3,this)">
+        <span class="card-emoji">🌍</span>
+        <div class="card-title">S'étendre en Europe</div>
+        <div class="card-desc">Ouvrir 3 nouveaux marchés (DE, ES, IT) en 18 mois. Investissement : 6,5M€.</div>
+        <span class="card-tag">International</span>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btn1" onclick="goToStep(2)" disabled>Suivant →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step-panel" id="step2">
+    <div class="step-label">Étape 2 · Jumeaux</div>
+    <div class="step-title">Qui consulter ?</div>
+    <div class="step-subtitle">Chaque jumeau numérique analyse la décision depuis son prisme fonctionnel et ses données propres.</div>
+    <div class="roles-wrap">
+      <div class="role-pill active" onclick="toggleRole(this,'ceo')" data-role="ceo"><span class="role-emoji">👤</span> CEO — Vision globale</div>
+      <div class="role-pill active" onclick="toggleRole(this,'cfo')" data-role="cfo"><span class="role-emoji">💰</span> CFO — Finances & ROI</div>
+      <div class="role-pill active" onclick="toggleRole(this,'cto')" data-role="cto"><span class="role-emoji">⚙️</span> CTO — Faisabilité tech</div>
+      <div class="role-pill active" onclick="toggleRole(this,'coo')" data-role="coo"><span class="role-emoji">🔄</span> COO — Opérations</div>
+      <div class="role-pill" onclick="toggleRole(this,'cmo')" data-role="cmo"><span class="role-emoji">📣</span> CMO — Marché</div>
+      <div class="role-pill" onclick="toggleRole(this,'chro')" data-role="chro"><span class="role-emoji">👥</span> CHRO — Équipes</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="goToStep(1)">← Retour</button>
+      <button class="btn btn-primary" onclick="goToStep(3)">Lancer la simulation →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3 : THINKING -->
+  <div class="step-panel" id="step3">
+    <div class="step-label">Étape 3 · Analyse en cours</div>
+    <div class="step-title">Les jumeaux réfléchissent…</div>
+    <div class="step-subtitle">Chaque jumeau consulte ses sources de données et construit son analyse indépendamment.</div>
+    <div class="overall-progress">
+      <div class="op-label"><span id="opText">Initialisation…</span><span id="opPct">0%</span></div>
+      <div class="op-track"><div class="op-fill" id="opFill"></div></div>
+    </div>
+    <div class="thinking-wrap" id="thinkingWrap"></div>
+  </div>
+
+  <!-- STEP 4 : RÉSULTATS -->
+  <div class="step-panel" id="step4">
+    <div class="step-label">Étape 4 · Résultats</div>
+    <div class="results-header">
+      <div id="consensusPill"></div>
+      <div class="tension-bar"><div class="tension-fill" id="tensionFill"></div></div>
+      <div style="font-size:13px;color:#6b7280;margin-top:6px;" id="consensusDesc"></div>
+    </div>
+    <div class="divergence-box" id="divergenceBox"></div>
+    <div class="align-box" id="alignBox"></div>
+    <div style="font-size:13px;color:#6b7280;margin-bottom:14px;font-weight:500;">👇 Cliquez sur un jumeau pour explorer son raisonnement en détail</div>
+    <div class="results-grid" id="resultsGrid"></div>
+    <div class="restart-row">
+      <button class="btn btn-ghost" onclick="restart()">↺ Recommencer avec un autre scénario</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- DRAWER -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-header">
+    <div class="drawer-avatar" id="dAvatar"></div>
+    <div class="drawer-header-info">
+      <div class="drawer-role" id="dRole"></div>
+      <div class="drawer-name" id="dName"></div>
+      <div id="dStanceBadge"></div>
+    </div>
+    <button class="drawer-close" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</div>
+
+<script>
+// ──────────────────────────────────────────
+// DATA
+// ──────────────────────────────────────────
+const ROLE_META = {
+  ceo: { emoji:'👤', name:'Alexandra Chen', title:'Chief Executive Officer', color:'#f59e0b' },
+  cfo: { emoji:'💰', name:'Marcus Weiss', title:'Chief Financial Officer', color:'#10b981' },
+  cto: { emoji:'⚙️', name:'Priya Nair', title:'Chief Technology Officer', color:'#4f46e5' },
+  coo: { emoji:'🔄', name:'James Okafor', title:'Chief Operating Officer', color:'#8b5cf6' },
+  cmo: { emoji:'📣', name:'Sophie Laurent', title:'Chief Marketing Officer', color:'#ec4899' },
+  chro: { emoji:'👥', name:'Lena Müller', title:'Chief HR Officer', color:'#f97316' },
+};
+
+// Each twin has thinking steps shown during loading
+const TWIN_THINKING = {
+  ceo: [
+    { icon:'📰', label:'Lecture du brief stratégique', detail:'Analyse du scénario soumis et cadrage des enjeux', docs:['Brief décisionnel Q1 2025','Note de cadrage CODIR'] },
+    { icon:'🔭', label:'Veille concurrentielle', detail:'Revue des mouvements récents des concurrents sur ce périmètre', docs:['Rapport benchmark jan. 2025','Veille sectorielle Gartner Q4'] },
+    { icon:'📋', label:'Historique des décisions similaires', detail:'Consultation des post-mortems de projets antérieurs comparables', docs:['Post-mortem Projet Helios','Retour d\'expérience Projet Orion'] },
+    { icon:'🧭', label:'Alignement avec la vision long terme', detail:'Vérification de la cohérence avec le plan stratégique 3 ans', docs:['Plan stratégique 2024–2027','Objectifs board S1 2025'] },
+  ],
+  cfo: [
+    { icon:'📊', label:'Analyse du modèle financier', detail:'Lecture du budget prévisionnel et des hypothèses sous-jacentes', docs:['Budget prévisionnel 2025','Modèle P&L projeté'] },
+    { icon:'🗂️', label:'Comparaison avec les projets passés', detail:'Croisement avec les coûts réels des 3 derniers projets similaires', docs:['Coûts réels Helios, Nexus, Orion','Analyse dépassements budgétaires'] },
+    { icon:'📉', label:'Modélisation des scénarios de risque', detail:'Construction des scénarios base, optimiste et pessimiste', docs:['Modèle sensibilité CAC/LTV','Cash flow forecast FY2025'] },
+    { icon:'⚖️', label:'Calcul du ROI et du payback', detail:'Estimation du retour sur investissement ajusté au risque', docs:['Framework ROI interne','Taux d\'actualisation WACC'] },
+  ],
+  cto: [
+    { icon:'🔬', label:'Évaluation de la faisabilité technique', detail:'Revue de l\'architecture cible et des contraintes existantes', docs:['Architecture actuelle v3.2','Contraintes infra cloud'] },
+    { icon:'⏱️', label:'Estimation des délais et ressources', detail:'Calcul de la capacité disponible vs charge estimée', docs:['Capacity planning Q1-Q2 2025','Vélocité actuelle squads'] },
+    { icon:'🔧', label:'Analyse de la dette technique', detail:'Évaluation de l\'impact de la dette technique sur la livraison', docs:['Rapport dette technique déc. 2024','Retro sprint Orion'] },
+    { icon:'👷', label:'Besoins en recrutement', detail:'Identification des profils manquants pour exécuter le projet', docs:['Gap analysis compétences tech','Time-to-hire historique RH'] },
+  ],
+  coo: [
+    { icon:'🗺️', label:'Cartographie des processus impactés', detail:'Identification des flux opérationnels à faire évoluer', docs:['Cartographie processus jan. 2025','RACI opérationnel actuel'] },
+    { icon:'📦', label:'Évaluation de la capacité opérationnelle', detail:'Vérification que les équipes peuvent absorber la charge', docs:['Charge équipes support Q1','SLA contractuels clients'] },
+    { icon:'🤝', label:'Revue des dépendances fournisseurs', detail:'Analyse des contrats et partenaires nécessaires', docs:['Contrats fournisseurs en cours','Délais livraison partenaires'] },
+    { icon:'📋', label:'Consultation du playbook de lancement', detail:'Extraction des leçons des projets opérationnels antérieurs', docs:['Playbook lancement Helios 2024','Playbook Nexus 2023'] },
+  ],
+  cmo: [
+    { icon:'🎯', label:'Analyse du marché cible', detail:'Revue de la demande, des segments et du potentiel adressable', docs:['Étude panel 340 décideurs PME','TAM/SAM/SOM estimé 2025'] },
+    { icon:'🏆', label:'Analyse concurrentielle', detail:'Positionnement vs les 12 concurrents identifiés', docs:['Benchmark concurrentiel fév. 2025','Fiches concurrents actualisées'] },
+    { icon:'📣', label:'Évaluation du go-to-market', detail:'Revue des canaux, du CAC estimé et du plan de lancement', docs:['Win/loss analysis FY2024','Modèle CAC par canal'] },
+    { icon:'📈', label:'Projection de la demande', detail:'Modélisation des courbes d\'adoption et de croissance', docs:['Historique acquisition produits','Courbes benchmark SaaS B2B'] },
+  ],
+  chro: [
+    { icon:'👥', label:'Évaluation des compétences disponibles', detail:'Analyse des gaps entre compétences actuelles et requises', docs:['Gap analysis compétences 2024','Matrice de compétences RH'] },
+    { icon:'📊', label:'Lecture du baromètre engagement', detail:'Prise en compte du niveau d\'engagement et du turnover actuel', docs:['Baromètre engagement jan. 2025','Turnover FY2024 par équipe'] },
+    { icon:'⏳', label:'Estimation des délais de recrutement', detail:'Projection du time-to-hire pour les profils critiques identifiés', docs:['Historique time-to-hire 2024','Tension marché emploi tech'] },
+    { icon:'⚖️', label:'Analyse des risques sociaux et légaux', detail:'Vérification des obligations légales et risques RH associés', docs:['Code du travail — obligations','Consultation CE si applicable'] },
+  ],
+};
+
+const SCENARIOS = [
+  {
+    id:0, emoji:'🚀', title:'Lancer un nouveau produit',
+    consensus:62, consensusLabel:'Consensus modéré', consensusType:'med',
+    consensusDesc:'La décision est faisable mais nécessite des ajustements avant d\'être validée.',
+    divergences:['💸 CFO vs CMO : le coût d\'acquisition client estimé varie du simple au double','⏱️ CTO : le délai de 9 mois est sous-évalué de 2 à 3 mois','👥 CHRO : les compétences manquantes ne sont pas adressées dans le plan'],
+    alignements:['✓ CEO + COO partagent le même sentiment d\'urgence marché','✓ CMO + CTO valident la stack technique choisie'],
+    twins:{
+      ceo:{ stance:'support', stanceLabel:'Favorable',
+        quote:'La fenêtre de marché est réelle et temporaire. Attendre 6 mois de plus nous ferait perdre 15 à 20% de la part accessible.',
+        reasoning:[
+          {step:'Cadrage stratégique',detail:'Le scénario s\'inscrit dans l\'axe de croissance prioritaire du plan 2024–2027. La pression concurrentielle observée valide l\'urgence.',color:'#4f46e5'},
+          {step:'Données marché consultées',detail:'L\'étude Gartner confirme une croissance de 23% sur le segment cible. Le benchmark identifie une fenêtre de 12-18 mois avant saturation.',color:'#f59e0b'},
+          {step:'Leçons des projets passés',detail:'Helios (2024) : succès malgré des tensions initiales. La clé était l\'ownership clair entre BU Produit et Commercial dès le kick-off.',color:'#10b981'},
+          {step:'Conclusion',detail:'Décision favorable sous condition d\'un plan de lancement phasé et d\'un RACI validé avant démarrage.',color:'#ec4899'},
+        ],
+        docs:[{icon:'📰',name:'Rapport Gartner B2B Manufacturing 2024',meta:'Source externe · Nov 2024',finding:'Croissance segment cible : +23%/an'},
+              {icon:'🗂️',name:'Post-mortem Projet Helios',meta:'Document interne · Mar 2024',finding:'Facteur succès clé : ownership BU Produit/Commercial'},
+              {icon:'📊',name:'Benchmark concurrentiel',meta:'Veille interne · Jan 2025',finding:'2 concurrents en phase de lancement imminente'},
+              {icon:'🧭',name:'Plan stratégique 2024–2027',meta:'Document board · Jan 2024',finding:'Axe produit = priorité 1 sur 3 ans'}],
+        keyPoints:['Fenêtre de marché de 12-18 mois avant saturation','Lancement phasé recommandé pour maîtriser le risque','RACI Produit/Commercial à formaliser avant kick-off','Break-even à 18 mois jugé acceptable dans le plan stratégique'],
+        tensions:[{type:'with',role:'CFO',desc:'Désaccord sur le niveau de réserve budgétaire : CEO accepte 10%, CFO demande 22%.'},{type:'ok',role:'COO',desc:'Alignement fort sur l\'urgence marché et la réutilisation du playbook Helios.'}],
+      },
+      cfo:{ stance:'caution', stanceLabel:'Prudent',
+        quote:'Nos 3 derniers lancements ont dépassé le budget de 22% en moyenne. Je recommande une réserve de contingence de 900k€.',
+        reasoning:[
+          {step:'Analyse des coûts historiques',detail:'Helios : +18%, Nexus : +31%, Orion : +17%. Moyenne : +22%. Le budget de 4,2M€ doit intégrer cette réalité.',color:'#4f46e5'},
+          {step:'Modélisation financière',detail:'Scénario base : break-even à 22 mois. Scénario optimiste : 16 mois. Scénario pessimiste : jamais sans pivot.',color:'#f59e0b'},
+          {step:'Analyse du CAC estimé',detail:'Le CMO projette un CAC de 1 400€. L\'historique des lancements B2B similaires suggère 1 800-2 200€ les 6 premiers mois.',color:'#ef4444'},
+          {step:'Conclusion',detail:'Favorable sous conditions : réserve de 900k€ obligatoire + jalons financiers trimestriels avec seuils d\'arrêt explicites.',color:'#10b981'},
+        ],
+        docs:[{icon:'📉',name:'P&L des projets Helios, Nexus, Orion',meta:'Finance interne · Déc 2024',finding:'Dépassement moyen : +22% sur les 3 projets'},
+              {icon:'📊',name:'Modèle CAC/LTV B2B similaires',meta:'Finance + Sales · Fév 2025',finding:'CAC réel estimé : 1 800–2 200€ (vs 1 400€ prévu)'},
+              {icon:'💧',name:'Cash flow forecast FY2025',meta:'Finance interne · Jan 2025',finding:'Tension trésorerie identifiée en Q2 si dépassement'},
+              {icon:'⚖️',name:'Framework ROI interne',meta:'Standard finance · 2024',finding:'ROI ajusté risque : 1,4x (vs 1,8x espéré)'}],
+        keyPoints:['Réserve budgétaire de 900k€ non négociable','Jalons financiers Q+3 / Q+6 avec seuils d\'arrêt','CAC cible < 1 200€ pour valider les unit economics','Break-even réaliste : 22 mois (vs 18 annoncés)'],
+        tensions:[{type:'with',role:'CMO',desc:'Désaccord fort sur le CAC estimé. CMO projette 1 400€, CFO estime 1 800–2 200€ sur la base des historiques.'},{type:'ok',role:'CEO',desc:'Accord sur la nécessité du lancement — désaccord uniquement sur le niveau de contingence.'}],
+      },
+      cto:{ stance:'caution', stanceLabel:'Prudent',
+        quote:'9 mois est faisable seulement avec 4 recrutements immédiats. La dette technique actuelle pèse encore sur notre vélocité.',
+        reasoning:[
+          {step:'Évaluation de la capacité actuelle',detail:'8 squads à 78% de capacité. La dette technique Orion mobilise encore 22% de la bande passante disponible.',color:'#4f46e5'},
+          {step:'Estimation du délai réaliste',detail:'MVP en 9 mois faisable avec scope réduit à 8 features core. Full product : 11-12 mois. Le planning actuel est trop optimiste.',color:'#ef4444'},
+          {step:'Besoins de recrutement critiques',detail:'2 senior backend + 2 data engineers nécessaires dès M+1. Time-to-hire moyen : 3,2 mois. Donc actionnables à M+4 au plus tôt.',color:'#f59e0b'},
+          {step:'Conclusion',detail:'Favorable avec un scope MVP réduit et les recrutements lancés immédiatement. Délai révisé à 11 mois minimum.',color:'#10b981'},
+        ],
+        docs:[{icon:'📐',name:'Capacity planning Q1-Q2 2025',meta:'Engineering · Jan 2025',finding:'8 squads à 78% — peu de marge disponible'},
+              {icon:'🔧',name:'Rapport dette technique déc. 2024',meta:'Engineering interne · Déc 2024',finding:'22% de charge liée à Orion encore active'},
+              {icon:'⏱️',name:'Historique vélocité 12 derniers mois',meta:'Métriques DORA · Jan 2025',finding:'Vélocité actuelle : Q3 sur benchmark'},
+              {icon:'👷',name:'Fiches de poste profils critiques',meta:'RH + CTO · Jan 2025',finding:'4 profils nécessaires, time-to-hire 3,2 mois'}],
+        keyPoints:['Scope MVP limité à 8 features core pour tenir les délais','4 recrutements à lancer dès J+7, pas après','Délai réaliste : 11 mois minimum (non 9)','Résorber la dette technique Orion avant sprint 3'],
+        tensions:[{type:'with',role:'CEO',desc:'Désaccord sur le délai annoncé. CTO estime 11 mois, CEO communique 9 mois au board.'},{type:'ok',role:'CMO',desc:'Accord sur la stack technique choisie pour le nouveau produit.'}],
+      },
+      coo:{ stance:'support', stanceLabel:'Favorable',
+        quote:'Opérationnellement, le playbook du projet Helios nous donne une base solide. Les 3 premiers mois seront tendus mais gérables.',
+        reasoning:[
+          {step:'Revue du playbook Helios',detail:'Le lancement Helios 2024 est le référentiel le plus proche. 80% du dispositif est réutilisable avec des ajustements mineurs.',color:'#4f46e5'},
+          {step:'Évaluation de la capacité support',detail:'Les équipes support devront être renforcées dès M+1 (non M+4 comme planifié). Le pic de demande post-lancement arrive vite.',color:'#f59e0b'},
+          {step:'Analyse des dépendances fournisseurs',detail:'3 contrats fournisseurs existants couvrent 70% des besoins. Renégociation nécessaire pour les 30% restants.',color:'#10b981'},
+          {step:'Conclusion',detail:'Favorable. Ajustement clé : dimensionner le support client dès M+1 et installer un War Room pendant les 90 premiers jours.',color:'#10b981'},
+        ],
+        docs:[{icon:'📋',name:'Playbook lancement Helios 2024',meta:'Opérations internes · Mar 2024',finding:'80% réutilisable — économie de 3 semaines de préparation'},
+              {icon:'📦',name:'Analyse flux opérationnels jan. 2025',meta:'Opérations · Jan 2025',finding:'Pic de charge support estimé à M+2, non M+4'},
+              {icon:'🤝',name:'Contrats fournisseurs en cours',meta:'Achats · Déc 2024',finding:'70% des besoins couverts par contrats existants'},
+              {icon:'📊',name:'SLA contractuels clients',meta:'Legal + Ops · 2024',finding:'SLA maintenables pendant lancement si support renforcé'}],
+        keyPoints:['Activer le War Room opérationnel dès M+1','Support client à dimensionner M+1 (non M+4)','Réutiliser 80% du playbook Helios pour accélérer','Renégocier 3 contrats fournisseurs avant kick-off'],
+        tensions:[{type:'ok',role:'CEO',desc:'Alignement fort sur l\'urgence et la viabilité opérationnelle du projet.'},{type:'with',role:'CTO',desc:'Désaccord sur le timing du renfort support : CTO veut attendre le MVP, COO veut anticiper.'}],
+      },
+      cmo:{ stance:'support', stanceLabel:'Favorable',
+        quote:'Notre étude panel montre 67% d\'intention d\'achat dans la cible. Je recommande un pilote sur le segment Industrie 4.0 d\'abord.',
+        reasoning:[
+          {step:'Analyse de la demande marché',detail:'Étude panel 340 décideurs PME : 67% d\'intention d\'achat confirmée. Le segment Industrie 4.0 est le plus mature et accessible.',color:'#4f46e5'},
+          {step:'Benchmark concurrentiel',detail:'12 concurrents identifiés, aucun positionné exactement sur notre combinaison prix/feature. Fenêtre de différenciation réelle.',color:'#10b981'},
+          {step:'Modélisation du go-to-market',detail:'CAC estimé à 1 400€ sur le segment cible. Ramp-up commercial : 8 mois avant plein régime. Pilote 3 clients recommandé.',color:'#f59e0b'},
+          {step:'Conclusion',detail:'Lancement recommandé avec un pilote sur Industrie 4.0 d\'abord, puis extension. Budget acquisition digital minimum : 800k€.',color:'#10b981'},
+        ],
+        docs:[{icon:'🎯',name:'Étude panel 340 décideurs PME',meta:'Études marché · Jan 2025',finding:'67% d\'intention d\'achat sur le segment cible'},
+              {icon:'🏆',name:'Benchmark 12 concurrents directs',meta:'Marketing · Fév 2025',finding:'Aucun concurrent positionné sur notre combo prix/feature'},
+              {icon:'📈',name:'Win/loss analysis FY2024',meta:'Sales + Marketing · Déc 2024',finding:'40% des deals perdus : features manquantes (cf. roadmap)'},
+              {icon:'💸',name:'Modèle CAC par canal',meta:'Marketing · Jan 2025',finding:'CAC estimé 1 400€ — digital + inside sales'}],
+        keyPoints:['Pilote sur Industrie 4.0 avant déploiement large','3 lighthouse customers pour le proof-of-value','Budget acquisition digital minimum 800k€','Ramp-up commercial estimé à 8 mois'],
+        tensions:[{type:'with',role:'CFO',desc:'Désaccord sur le CAC : CMO projette 1 400€, CFO estime 1 800-2 200€ sur l\'historique.'},{type:'ok',role:'CTO',desc:'Accord sur la stack technique — pas de contrainte bloquante côté marketing.'}],
+      },
+      chro:{ stance:'caution', stanceLabel:'Prudent',
+        quote:'L\'engagement est à 61/100, un point bas. Lancer sans plan RH dédié risque d\'accentuer le turnover déjà à 18%.',
+        reasoning:[
+          {step:'Lecture du baromètre engagement',detail:'Score engagement : 61/100 — en baisse de 7 points vs jan. 2024. Principal facteur : surcharge perçue sur les équipes.',color:'#ef4444'},
+          {step:'Analyse des compétences disponibles',detail:'Gap critique identifié sur 3 profils : B2B Sales specialist, UX researcher, Data engineer. Time-to-hire : 3,2 mois pour ces rôles.',color:'#f59e0b'},
+          {step:'Risque de turnover',detail:'Turnover actuel : 18%. Un projet ambitieux sans plan RH dédié peut déclencher des départs sur les 22 profils critiques identifiés.',color:'#ef4444'},
+          {step:'Conclusion',detail:'Favorable avec un plan RH dédié obligatoire avant kick-off : budget formation, plan rétention talents, communication interne.',color:'#10b981'},
+        ],
+        docs:[{icon:'📊',name:'Baromètre engagement jan. 2025',meta:'RH interne · Jan 2025',finding:'Score 61/100 — baisse de 7 pts en 12 mois'},
+              {icon:'👥',name:'Analyse turnover FY2024',meta:'RH interne · Déc 2024',finding:'18% de turnover — dont 8% sur les profils critiques'},
+              {icon:'🎓',name:'Gap analysis compétences 2024',meta:'RH + Managers · Déc 2024',finding:'3 profils critiques manquants pour le projet'},
+              {icon:'⏳',name:'Historique time-to-hire tech',meta:'RH · Jan 2025',finding:'3,2 mois en moyenne pour les profils seniors tech'}],
+        keyPoints:['Plan RH dédié obligatoire avant tout kick-off','Budget formation : compétences B2B Sales & UX','Plan de rétention des 22 talents critiques identifiés','Lancer les recrutements dès J+7, pas après le démarrage'],
+        tensions:[{type:'with',role:'CEO',desc:'Le CEO veut démarrer en J+14. Le CHRO estime que sans plan RH, les risques de départ augmentent significativement.'},{type:'ok',role:'CTO',desc:'Accord sur les profils tech à recruter et l\'urgence d\'agir rapidement.'}],
+      },
+    }
+  },
+  {
+    id:1, emoji:'✂️', title:'Réduire les coûts de 18%',
+    consensus:71, consensusLabel:'Consensus fort', consensusType:'high',
+    consensusDesc:'Les jumeaux s\'accordent sur la nécessité. Les débats portent sur le périmètre humain.',
+    divergences:['👥 CHRO : risque social élevé si plus de 30 ETP sont impactés sans accompagnement','⚙️ CTO vs COO : désaccord sur le délai réaliste d\'automatisation'],
+    alignements:['✓ CEO + CFO + COO : l\'urgence et la cible sont pleinement alignées','✓ CTO identifie 40% des économies réalisables par automatisation seule'],
+    twins:{
+      ceo:{ stance:'support', stanceLabel:'Favorable', quote:'Ce programme est nécessaire pour financer notre prochaine phase de croissance sans diluer davantage les actionnaires.', reasoning:[{step:'Lecture du contexte financier',detail:'La pression sur les marges est documentée dans le rapport board T3. L\'EBITDA est en recul de 3 points vs objectif.',color:'#4f46e5'},{step:'Benchmark sectoriel',detail:'Les entreprises comparables affichent des coûts opérationnels 18-22% inférieurs. Le retard est structurel, pas conjoncturel.',color:'#f59e0b'},{step:'Impact sur la stratégie',detail:'Les économies libèrent 1,4M€/an réinvestissables dans la roadmap produit et le recrutement commercial.',color:'#10b981'},{step:'Conclusion',detail:'Programme prioritaire. Lancement dès Q2. Communication interne proactive indispensable pour maintenir l\'engagement.',color:'#10b981'}], docs:[{icon:'📊',name:'Rapport board T3 2024',meta:'Finance · Oct 2024',finding:'EBITDA -3pts vs objectif'},{icon:'🏆',name:'Benchmark coûts sectoriels McKinsey',meta:'Externe · Nov 2024',finding:'Écart structurel de 18-22% vs comparables'},{icon:'🧭',name:'Plan stratégique 2024-2027',meta:'Board · Jan 2024',finding:'Économies = financement roadmap Phase 2'}], keyPoints:['Communication interne proactive obligatoire dès J+1','Lier les économies à un usage visible : roadmap ou recrutements','Préserver la capacité d\'investissement R&D à tout prix','Programme à lancer en Q2 pour impact sur FY2025'], tensions:[{type:'ok',role:'CFO',desc:'Alignement total sur l\'urgence et la cible de -18%.'},{type:'with',role:'CHRO',desc:'Débat sur le rythme : CEO veut aller vite, CHRO demande des garanties sociales avant démarrage.'}] },
+      cfo:{ stance:'support', stanceLabel:'Favorable', quote:'L\'analyse ABC montre que 3 postes de coûts représentent 67% du potentiel. On concentre l\'effort là.', reasoning:[{step:'Analyse ABC des coûts',detail:'Analyse détaillée de 47 lignes de coûts. 3 postes (achats IT, frais généraux, sous-traitance) = 67% du potentiel d\'économies.',color:'#4f46e5'},{step:'Modélisation du payback',detail:'Coûts de restructuration estimés à 300k€. Économies annuelles : 2,1M€. Payback : 8 mois. ROI très favorable.',color:'#10b981'},{step:'Analyse de la trésorerie',detail:'Tension trésorerie en Q2 2025 documentée. Le programme allège la pression sur le cash flow dès M+4.',color:'#f59e0b'},{step:'Conclusion',detail:'Programme financièrement solide. Recommandation : provisionner 300k€ et traquer les économies mensuellement.',color:'#10b981'}], docs:[{icon:'📉',name:'Analyse ABC coûts jan. 2025',meta:'Finance · Jan 2025',finding:'3 postes = 67% du potentiel total'},{icon:'💧',name:'Cash flow forecast FY2025',meta:'Finance · Jan 2025',finding:'Tension Q2 — programme allège dès M+4'},{icon:'📊',name:'Modèle économies / coûts',meta:'Finance · Fév 2025',finding:'Payback : 8 mois — ROI très favorable'}], keyPoints:['Concentrer l\'effort sur les 3 postes clés (67% du potentiel)','Provisionner 300k€ de coûts de restructuration','Tracking mensuel des économies réalisées vs cible','Exclure R&D et forces commerciales du périmètre de coupe'], tensions:[{type:'ok',role:'CEO',desc:'Alignement total sur la cible et la méthode ABC.'},{type:'with',role:'CHRO',desc:'Débat sur le coût social : CHRO demande un budget d\'accompagnement plus élevé.'}] },
+      cto:{ stance:'caution', stanceLabel:'Prudent', quote:'Je peux livrer 40% des économies via l\'automatisation de 3 flux en 4 mois — mais sans toucher à l\'infra critique.', reasoning:[{step:'Inventaire des outils et systèmes',detail:'40% de doublons fonctionnels détectés dans le parc d\'outils. 12 outils consolidables identifiés sans impact métier.',color:'#4f46e5'},{step:'Évaluation des 3 processus automatisables',detail:'3 flux back-office (facturation, onboarding, reporting) automatisables via RPA en 4 mois. Économie estimée : 840k€/an.',color:'#10b981'},{step:'Risques techniques identifiés',detail:'Attention : consolidation des outils infra core nécessite une migration à risque. À sortir du périmètre.',color:'#ef4444'},{step:'Conclusion',detail:'Favorable sur le périmètre hors infra. Automatisation RPA en priorité, coupes humaines en dernier recours.',color:'#10b981'}], docs:[{icon:'🔧',name:'Inventaire outils IT — 40% doublons',meta:'IT · Jan 2025',finding:'12 outils consolidables identifiés'},{icon:'🤖',name:'Évaluation RPA 3 processus',meta:'IT + Ops · Fév 2025',finding:'840k€/an d\'économies via automatisation'},{icon:'🏗️',name:'Cartographie infra critique',meta:'Architecture · Jan 2025',finding:'4 systèmes à exclure du périmètre de coupe'}], keyPoints:['Automatisation RPA avant toute réduction humaine','Ne pas toucher à l\'infra cloud et systèmes critiques','Consolidation 12 outils : 400k€ d\'économies supplémentaires','Délai réaliste automatisation : 4 mois (non 2)'], tensions:[{type:'with',role:'COO',desc:'Désaccord sur le délai : COO veut les quick wins en 2 mois, CTO estime 4 mois minimum pour l\'automatisation.'},{type:'ok',role:'CFO',desc:'Accord sur la priorité automatisation avant coupes humaines.'}] },
+      coo:{ stance:'support', stanceLabel:'Favorable', quote:'La cartographie identifie 8 quick wins représentant 55% des économies, sans impact social majeur.', reasoning:[{step:'Cartographie des 15 processus',detail:'Analyse de 15 processus opérationnels. 8 quick wins identifiés : renégociation achats, mutualisation logistique, optimisation flux.',color:'#4f46e5'},{step:'Évaluation de l\'impact opérationnel',detail:'Les 8 quick wins représentent 55% des économies cibles sans réduction d\'effectifs. Impact qualité de service : minimal.',color:'#10b981'},{step:'Séquençage recommandé',detail:'3 phases de 2 mois chacune. Phase 1 : achats & frais généraux. Phase 2 : processus support. Phase 3 : automatisation.',color:'#f59e0b'},{step:'Conclusion',detail:'Programme réaliste et bien séquencé. Implication des managers opérationnels dès le début = condition de succès.',color:'#10b981'}], docs:[{icon:'🗺️',name:'Cartographie 15 processus jan. 2025',meta:'Opérations · Jan 2025',finding:'8 quick wins = 55% des économies cibles'},{icon:'📊',name:'Benchmark délai livraison vs concurrents',meta:'Opérations · Jan 2025',finding:'Retard opérationnel confirmé sur 3 processus clés'},{icon:'📋',name:'Plan de séquençage 3 phases',meta:'Opérations · Fév 2025',finding:'6 mois de déploiement, 3 jalons de contrôle'}], keyPoints:['Commencer par les 8 quick wins sans impact RH','Impliquer les managers opérationnels dès le kick-off','Séquençage en 3 phases de 2 mois pour garder le contrôle','Maintenir les SLA clients pendant toute la durée'], tensions:[{type:'ok',role:'CFO',desc:'Accord sur la méthode et le séquençage proposé.'},{type:'with',role:'CTO',desc:'Désaccord sur le délai automatisation : COO veut 2 mois, CTO dit 4 mois minimum.'}] },
+      cmo:{ stance:'caution', stanceLabel:'Prudent', quote:'Si les coupes touchent la qualité perçue ou le budget acquisition, on risque de perdre en revenus ce qu\'on gagne en coûts.', reasoning:[{step:'Analyse du NPS client actuel',detail:'NPS à 42 — score moyen. 3 points de fragilité identifiés sur la qualité de service perçue post-achat.',color:'#f59e0b'},{step:'Analyse du budget marketing',detail:'Budget acquisition déjà contraint en 2024. Toute coupe supplémentaire impact directement le pipeline commercial.',color:'#ef4444'},{step:'Risque revenus vs économies',detail:'Simulation : -10% budget acquisition = -7% pipeline = -4% CA. Les économies réalisées peuvent être effacées par la perte de revenus.',color:'#ef4444'},{step:'Conclusion',detail:'Favorable si et seulement si le périmètre marketing et qualité client est explicitement exclu. Audit NPS pré/post obligatoire.',color:'#10b981'}], docs:[{icon:'📣',name:'NPS client score jan. 2025',meta:'Marketing · Jan 2025',finding:'Score 42 — 3 fragilités service identifiées'},{icon:'📈',name:'Simulation budget/pipeline',meta:'Marketing · Fév 2025',finding:'-10% budget = -4% CA net'},{icon:'🎯',name:'Analyse attribution budget 2024',meta:'Marketing · Déc 2024',finding:'Budget déjà contraint — aucune marge de coupe'}], keyPoints:['Exclure explicitement le budget acquisition du périmètre','Exclure les équipes en contact client direct','Audit NPS avant et après le programme','Communication clients proactive sur la continuité de service'], tensions:[{type:'with',role:'CFO',desc:'CFO inclut le marketing dans le périmètre potentiel. CMO demande une exclusion explicite.'},{type:'ok',role:'CHRO',desc:'Accord sur la nécessité d\'une communication interne forte pour maintenir la qualité de service.'}] },
+      chro:{ stance:'oppose', stanceLabel:'Réserve', quote:'Avec 18% de turnover, un plan perçu comme brutal peut déclencher des départs volontaires clés. J\'exige un plan social robuste.', reasoning:[{step:'Lecture du baromètre engagement',detail:'Engagement à 61/100 (-7 pts). Le programme de coûts mal communiqué pourrait accélérer la dégradation et déclencher des départs.',color:'#ef4444'},{step:'Analyse du turnover 2024',detail:'18% de turnover dont 8% sur des profils critiques. Coût d\'un départ senior estimé à 50-80k€ (recrutement + perte productive).',color:'#ef4444'},{step:'Obligations légales',detail:'Tout programme impactant > 30 ETP déclenche une obligation de consultation CE (45 jours). Ce délai doit être intégré au planning.',color:'#f59e0b'},{step:'Conclusion',detail:'Ne pas opposer à la décision mais exiger : plan de communication interne, garanties sur les profils critiques, budget accompagnement.',color:'#f59e0b'}], docs:[{icon:'⚖️',name:'Code du travail — obligations',meta:'Juridique · 2024',finding:'Consultation CE obligatoire si > 30 ETP impactés'},{icon:'📊',name:'Baromètre engagement jan. 2025',meta:'RH · Jan 2025',finding:'61/100 — fragile, risque de dégradation'},{icon:'💸',name:'Coût d\'un départ senior',meta:'RH · 2024',finding:'50-80k€ par départ (recrutement + productivité)'}], keyPoints:['Plan social et communication interne avant tout démarrage','Consultation CE obligatoire si > 30 ETP impactés (45 jours)','Identifier et protéger les 22 profils critiques','Budget accompagnement / outplacement à provisionner'], tensions:[{type:'with',role:'CEO',desc:'Désaccord sur le rythme. CEO veut démarrer en Q2, CHRO demande 45 jours supplémentaires pour sécuriser le cadre légal.'},{type:'with',role:'CFO',desc:'Débat sur le budget d\'accompagnement social — CFO veut le minimiser, CHRO estime qu\'il est nécessaire pour éviter les coûts de turnover.'}] },
+    }
+  },
+  {
+    id:2, emoji:'⚡', title:'Accélérer la roadmap tech',
+    consensus:55, consensusLabel:'Tensions importantes', consensusType:'low',
+    consensusDesc:'Des désaccords structurels entre la finance, les RH et la tech freinent la décision.',
+    divergences:['💸 CFO : aucun ROI mesurable avant 14-16 mois, difficile à défendre au board','👥 CHRO : les 6 recrutements critiques ne seront pas opérationnels avant M+5','🔄 COO : 4 dépendances inter-équipes non documentées bloquent l\'accélération'],
+    alignements:['✓ CTO + CMO : le backlog produit prioritaire est pleinement validé','✓ CEO + CTO : même vision technique à long terme'],
+    twins:{
+      ceo:{ stance:'support', stanceLabel:'Favorable', quote:'40% des deals perdus citent des features manquantes. Accélérer est existentiel — même si le ROI prend 16 mois.', reasoning:[{step:'Analyse du retard concurrentiel',detail:'Time-to-market 4 mois de retard vs concurrents. 23 feature requests clients en attente depuis plus de 6 mois.',color:'#4f46e5'},{step:'Impact sur les revenus',detail:'8 clients churned en 2024 en citant le manque de features. 40% des deals perdus sur critères roadmap.',color:'#ef4444'},{step:'Vision stratégique',detail:'La vélocité produit est une compétence core. Investir maintenant crée un avantage durable vs une solution de court terme.',color:'#10b981'},{step:'Conclusion',detail:'Favorable malgré le ROI différé. Le coût de l\'inaction (churn + deals perdus) dépasse le coût de l\'investissement.',color:'#10b981'}], docs:[{icon:'📰',name:'Analyse time-to-market vs concurrents',meta:'Strategy · Jan 2025',finding:'Retard de 4 mois sur 5 features clés'},{icon:'💔',name:'Analyse churn 2024',meta:'Customer Success · Jan 2025',finding:'8 churns liés au manque de features'},{icon:'📊',name:'Win/loss analysis FY2024',meta:'Sales · Déc 2024',finding:'40% des deals perdus : roadmap insuffisante'}], keyPoints:['Le coût de l\'inaction dépasse le coût de l\'investissement','Prioriser les 5 features à plus fort impact client','Lier les métriques de vélocité aux objectifs managériaux','Communiquer l\'accélération aux clients clés en avance'], tensions:[{type:'with',role:'CFO',desc:'Désaccord sur l\'horizon de ROI acceptable. CEO accepte 16 mois, CFO veut < 12 mois.'},{type:'ok',role:'CTO',desc:'Vision technique et objectif de vélocité pleinement partagés.'}] },
+      cfo:{ stance:'oppose', stanceLabel:'Réserve', quote:'Les 2 derniers programmes d\'accélération ont coûté 30% de plus que prévu pour 60% du résultat.', reasoning:[{step:'Analyse des programmes précédents',detail:'Sprint 2022 : +28% coût, 65% du résultat. Sprint 2023 : +32% coût, 58% du résultat. Pattern inquiétant.',color:'#ef4444'},{step:'Modélisation ROI',detail:'Scénario base : ROI à 16 mois. Scénario pessimiste (historique appliqué) : jamais. ROI ajusté risque : 1,1x sur 24 mois.',color:'#ef4444'},{step:'Contrainte budget',detail:'1,8M€ sur une année où la trésorerie est déjà tendue. Sans garantie de résultat, c\'est un risque financier élevé.',color:'#f59e0b'},{step:'Conclusion',detail:'Non favorable en l\'état. Acceptable avec : phasing en 2 tranches, go/no-go à M+6, KPIs de vélocité contractualisés.',color:'#f59e0b'}], docs:[{icon:'📉',name:'Bilan Sprint 2022 et 2023',meta:'Finance + Tech · Oct 2024',finding:'Pattern : +30% coût, 60% résultat en moyenne'},{icon:'💧',name:'Trésorerie FY2025',meta:'Finance · Jan 2025',finding:'Année tendue — budget engagé à 87%'},{icon:'⚖️',name:'Modèle ROI ajusté risque',meta:'Finance · Fév 2025',finding:'ROI 1,1x sur 24 mois — insuffisant'}], keyPoints:['Phasing 2 tranches : 900k€ maintenant, 900k€ après go/no-go M+6','KPIs de vélocité contractualisés avec l\'équipe CTO','Plafond budgétaire strict + réserve 15%','ROI minimum attendu : 1,5x sur 18 mois pour valider'], tensions:[{type:'with',role:'CEO',desc:'Désaccord fondamental sur l\'horizon de ROI acceptable et le niveau de risque.'},{type:'with',role:'CTO',desc:'CFO demande des garanties de résultat que CTO ne peut pas contractualiser formellement.'}] },
+      cto:{ stance:'support', stanceLabel:'Favorable', quote:'Nos métriques DORA sont dans le 3e quartile. La dette technique représente 22% de charge — la traiter libèrera de la capacité.', reasoning:[{step:'Analyse des métriques DORA',detail:'Deploy frequency : hebdomadaire (vs quotidien pour les meilleurs). MTTR : 6h (vs 1h). Lead time : 3 semaines (vs 3 jours).',color:'#4f46e5'},{step:'Diagnostic de la dette technique',detail:'22% de la capacité des squads absorbée par la dette Orion. Traiter cette dette = +22% de vélocité nette sans recrutement.',color:'#10b981'},{step:'Plan d\'action technique',detail:'3 actions : adoption trunk-based dev, CI/CD avancé, résorption dette. Effet attendu : +40% vélocité en 12 mois.',color:'#10b981'},{step:'Conclusion',detail:'Favorable. C\'est le programme technique le plus impactant possible. Le ROI se mesure en vélocité produit et rétention clients.',color:'#10b981'}], docs:[{icon:'📏',name:'Métriques DORA jan. 2025',meta:'Engineering · Jan 2025',finding:'Rang Q3 — 40% de retard vs best-in-class'},{icon:'🔧',name:'Rapport dette technique déc. 2024',meta:'Engineering · Déc 2024',finding:'22% de capacité squads mobilisée par Orion'},{icon:'🏅',name:'Benchmark DevOps 15 scale-ups SaaS',meta:'Externe · Déc 2024',finding:'Pratiques cibles identifiées et validées'}], keyPoints:['Dédier 30% de capacité à la réduction de la dette technique','Adopter trunk-based development + CI/CD avancé','Recruter 2 DevOps senior + 2 backend + 2 data','Objectif Q3 DORA → Q1 en 12 mois'], tensions:[{type:'with',role:'CFO',desc:'CFO veut des garanties de résultat contractuelles — ce que CTO ne peut pas promettre sur la vélocité.'},{type:'ok',role:'CMO',desc:'Accord sur le backlog prioritaire : les features les plus demandées correspondent à la feuille de route tech.'}] },
+      coo:{ stance:'caution', stanceLabel:'Prudent', quote:'Les 4 dépendances non documentées entre squads sont un vrai frein. Il faut les cartographier avant d\'appuyer sur l\'accélérateur.', reasoning:[{step:'Cartographie des dépendances',detail:'4 dépendances critiques entre squads identifiées mais non documentées. Ces noeuds peuvent bloquer toute accélération.',color:'#ef4444'},{step:'Analyse des goulots d\'étranglement',detail:'3 goulots identifiés : validation design, revue sécurité, tests QA. Ces étapes ne scalent pas avec l\'accélération.',color:'#f59e0b'},{step:'Évaluation de la coordination',detail:'Sans Release Train Engineer dédié, l\'accélération risque de créer des conflits de priorité entre squads.',color:'#f59e0b'},{step:'Conclusion',detail:'Favorable après cartographie des dépendances et mise en place d\'une coordination inter-squads robuste.',color:'#10b981'}], docs:[{icon:'🗺️',name:'Cartographie dépendances inter-squads',meta:'Opérations · Jan 2025',finding:'4 dépendances critiques non documentées'},{icon:'🚿',name:'Analyse 3 goulots d\'étranglement',meta:'Opérations · Fév 2025',finding:'Design, sécurité, QA : goulots non scalables'},{icon:'📋',name:'Revue processus livraison',meta:'Opérations · Jan 2025',finding:'Absence de coordination formelle inter-squads'}], keyPoints:['Cartographier les 4 dépendances en sprint 1 avant tout autre action','Nommer un Release Train Engineer dédié','Résoudre les 3 goulots (design/sécu/QA) avant d\'accélérer','Programme de coordination bi-hebdomadaire inter-squads'], tensions:[{type:'with',role:'CTO',desc:'CTO veut démarrer immédiatement. COO estime qu\'il faut d\'abord cartographier pour éviter de créer du désordre.'},{type:'ok',role:'CHRO',desc:'Accord sur le besoin d\'un profil dédié à la coordination (Release Train Engineer).'}] },
+      cmo:{ stance:'support', stanceLabel:'Favorable', quote:'8 clients sont partis l\'année dernière en citant le manque de features. +15% de win rate en perspective si on livre.', reasoning:[{step:'Analyse du churn roadmap',detail:'8 churns en 2024 directement liés aux features manquantes. Valeur perdue : ~2,4M€ ARR. Coût de l\'inaction documenté.',color:'#ef4444'},{step:'Impact sur le win rate',detail:'40% des deals perdus citent des features absentes. Livrer les 5 top features = +15% de win rate estimé.',color:'#10b981'},{step:'Opportunité de communication',detail:'L\'accélération roadmap est un argument commercial fort. Peut être activé dès M+2 auprès des prospects en cours.',color:'#4f46e5'},{step:'Conclusion',detail:'Investissement avec le meilleur ROI commercial possible. Recommande d\'aligner la roadmap sur les 5 features les plus demandées.',color:'#10b981'}], docs:[{icon:'💔',name:'Analyse churn 8 clients 2024',meta:'Customer Success · Jan 2025',finding:'2,4M€ ARR perdu — raison : roadmap'},{icon:'📊',name:'Win/loss analysis FY2024',meta:'Sales · Déc 2024',finding:'+15% win rate si top 5 features livrées'},{icon:'🎯',name:'Top 10 feature requests clients',meta:'Product · Jan 2025',finding:'Top 5 features représentent 80% de la valeur'}], keyPoints:['Aligner la roadmap sur les 5 features à plus fort impact commercial','Activer l\'accélération comme argument commercial dès M+2','Cibler les 8 churns potentiels avec un plan de réactivation','Mesurer le win rate mensuel comme KPI principal'], tensions:[{type:'ok',role:'CTO',desc:'Accord complet sur le backlog prioritaire à livrer.'},{type:'with',role:'CFO',desc:'CFO veut mesurer le ROI financier. CMO argue que le ROI commercial (churn/win rate) doit primer.'}] },
+      chro:{ stance:'caution', stanceLabel:'Prudent', quote:'Time-to-hire senior tech : 3,2 mois. Les 6 recrutements ne seront pas opérationnels avant M+5. Le plan CTO est optimiste de 2 mois.', reasoning:[{step:'Analyse du plan de recrutement',detail:'6 profils identifiés par le CTO. Time-to-hire moyen actuel : 3,2 mois pour les profils seniors tech.',color:'#f59e0b'},{step:'Gap de compétences internes',detail:'Compétences DevOps manquantes en interne. Formation nécessaire : 6-8 semaines. Délai total avec recrutement : M+5 minimum.',color:'#ef4444'},{step:'Solution de transition',detail:'Recommandation : freelances/consultants pour combler le gap de M+1 à M+5, en attendant les recrutements permanents.',color:'#10b981'},{step:'Conclusion',detail:'Favorable avec une révision du plan : recrutements lancés immédiatement + freelances pour la transition.',color:'#f59e0b'}], docs:[{icon:'⏳',name:'Historique time-to-hire tech 2024',meta:'RH · Jan 2025',finding:'3,2 mois en moyenne — profils seniors'},{icon:'🎓',name:'Gap analysis compétences DevOps',meta:'RH + CTO · Fév 2025',finding:'Compétences absentes en interne'},{icon:'💼',name:'Marché freelance tech 2025',meta:'RH · Jan 2025',finding:'Profils disponibles — coût +40% vs CDI'}], keyPoints:['Lancer les 6 recrutements dès J+7 (pas J+30)','Budgéter des freelances pour combler le gap M+1 → M+5','Plan de formation interne DevOps en parallèle (6 semaines)','Réviser le planning CTO : opérationnalité à M+5, pas M+3'], tensions:[{type:'with',role:'CTO',desc:'CTO pense pouvoir trouver des profils en 2 mois. CHRO maintient que 3,2 mois est la réalité terrain.'},{type:'ok',role:'COO',desc:'Accord sur la nécessité d\'un profil RTE dédié à la coordination.'}] },
+    }
+  },
+  {
+    id:3, emoji:'🌍', title:'S\'étendre en Europe',
+    consensus:47, consensusLabel:'Blocage partiel', consensusType:'low',
+    consensusDesc:'Trop de risques non évalués. Des arbitrages majeurs sont nécessaires avant toute décision.',
+    divergences:['💸 CFO : cashburn de 6,5M€ sans revenus avant M+12 — risque de liquidité sévère','⚙️ CTO : la localisation technique (14 adaptations) n\'est pas planifiée','👥 CHRO : recruter 18 profils dans 3 pays en 2 mois est irréaliste — il faut 6 mois'],
+    alignements:['✓ CEO + CMO : 45 leads/mois inbound depuis l\'Allemagne sans effort marketing','✓ Fenêtre concurrentielle unique : 2 concurrents majeurs absents du marché EU'],
+    twins:{
+      ceo:{ stance:'support', stanceLabel:'Favorable', quote:'Nos 2 principaux concurrents ne sont pas encore en Allemagne. C\'est 18 mois pour prendre une position qui vaudra cher dans 5 ans.', reasoning:[{step:'Analyse de l\'opportunité de marché',detail:'TAM EU estimé à 100M€ à 5 ans. Fenêtre de 18 mois avant arrivée des 2 concurrents principaux documentée.',color:'#4f46e5'},{step:'Signaux de demande existants',detail:'45 leads inbound / mois depuis l\'Allemagne sans aucune action marketing locale. Signal fort de demande organique.',color:'#10b981'},{step:'Risque de l\'inaction',detail:'Ne pas y aller = laisser la place aux concurrents. Une position prise en 2025 vaut 3x une position prise en 2027.',color:'#ef4444'},{step:'Conclusion',detail:'Favorable. Recommandation : commencer par l\'Allemagne seule pour valider avant ES + IT. Structure légère (commercial-only).',color:'#10b981'}], docs:[{icon:'🌍',name:'Étude TAM marchés EU',meta:'Strategy · Déc 2024',finding:'100M€ à 5 ans — croissance 28%/an'},{icon:'📥',name:'Analyse leads inbound DE',meta:'Marketing · Jan 2025',finding:'45 leads/mois sans effort local'},{icon:'👁️',name:'Veille concurrentielle EU',meta:'Strategy · Jan 2025',finding:'2 concurrents majeurs absents — fenêtre 18 mois'}], keyPoints:['Commencer par l\'Allemagne uniquement — gate avant ES + IT','Structure légale légère : commercial-only dans un premier temps','Partenariats de distribution locaux pour réduire les coûts','Gate de validation à M+9 avant décision sur ES + IT'], tensions:[{type:'ok',role:'CMO',desc:'Alignement fort sur l\'opportunité de marché et la demande inbound en Allemagne.'},{type:'with',role:'CFO',desc:'Désaccord sur le périmètre initial : CEO veut 3 pays, CFO recommande de commencer par 1.'}] },
+      cfo:{ stance:'oppose', stanceLabel:'Réserve', quote:'6,5M€ sans revenus avant M+12, c\'est un risque de liquidité réel. Je recommande de commencer par l\'Allemagne seule avec 2M€.', reasoning:[{step:'Modélisation du cashburn',detail:'6,5M€ sur 18 mois sans revenus avant M+12. Scénario pessimiste : liquidité critique en M+10 si taux de conversion décevant.',color:'#ef4444'},{step:'Benchmark coûts expansion EU',detail:'Entreprises SaaS similaires : coût réel d\'expansion EU 40-60% supérieur aux projections initiales.',color:'#ef4444'},{step:'Alternative proposée',detail:'Commencer par l\'Allemagne seule : 2M€, revenus dès M+8, gate de validation avant ES + IT. Risque divisé par 3.',color:'#10b981'},{step:'Conclusion',detail:'Opposé au plan 3 pays simultanés. Favorable à une approche séquencée Allemagne-first avec budget de 2M€.',color:'#f59e0b'}], docs:[{icon:'💧',name:'Modèle cashburn 3 scénarios',meta:'Finance · Fév 2025',finding:'Scénario pessimiste : liquidité critique M+10'},{icon:'📊',name:'Benchmark expansion SaaS EU',meta:'Externe · Jan 2025',finding:'Coûts réels 40-60% > projections'},{icon:'🏦',name:'Situation trésorerie actuelle',meta:'Finance · Fév 2025',finding:'Marge de sécurité insuffisante pour 6,5M€'}], keyPoints:['Approche séquencée : Allemagne seule en phase 1','Budget phase 1 : 2M€ maximum','Gate obligatoire à M+9 avant décision ES + IT','Sécuriser une ligne de crédit ou levée avant tout démarrage'], tensions:[{type:'with',role:'CEO',desc:'Désaccord sur le périmètre initial et le niveau d\'investissement.'},{type:'ok',role:'CHRO',desc:'Accord sur la nécessité de séquencer pour réduire le risque RH et financier.'}] },
+      cto:{ stance:'caution', stanceLabel:'Prudent', quote:'14 adaptations techniques identifiées : multi-langue, multi-devise, conformité RGPD locale, hosting EU. Minimum 4-6 mois de travail.', reasoning:[{step:'Audit de localisation',detail:'14 adaptations techniques identifiées : i18n (4 langues), multi-devise (3 monnaies), RGPD par pays, hosting EU obligatoire.',color:'#ef4444'},{step:'Évaluation de la conformité',detail:'RGPD local varie par pays : Allemagne (BDSG), Espagne (LOPDGDD), Italie (Codice Privacy). 3 audits juridiques nécessaires.',color:'#ef4444'},{step:'Estimation des ressources',detail:'4-6 mois de travail pour une équipe de 3 ingénieurs + 1 juriste. Non planifié dans le projet actuel.',color:'#f59e0b'},{step:'Conclusion',detail:'Favorable si et seulement si le chantier de localisation est planifié et budgété dès J+7. Ne pas lancer sans cela.',color:'#f59e0b'}], docs:[{icon:'🔍',name:'Audit localisation technique',meta:'Engineering · Fév 2025',finding:'14 points d\'adaptation identifiés'},{icon:'⚖️',name:'Analyse conformité RGPD par pays',meta:'Juridique · Jan 2025',finding:'3 régimes différents — 3 audits nécessaires'},{icon:'🏗️',name:'Architecture cible multi-région',meta:'Engineering · Fév 2025',finding:'Hosting EU obligatoire — migration à planifier'}], keyPoints:['Démarrer le chantier localisation dès J+7 — pas après','Décision make/buy : i18n interne vs prestataire spécialisé','Budgéter 3 audits de conformité RGPD locaux','Ne pas lancer DE avant que la conformité soit validée'], tensions:[{type:'with',role:'CEO',desc:'CEO veut lancer en M+9. CTO dit que la localisation technique seule prend 4-6 mois — pas négociable.'},{type:'ok',role:'COO',desc:'Accord sur la nécessité de séquencer et de ne pas sous-estimer la complexité opérationnelle.'}] },
+      coo:{ stance:'caution', stanceLabel:'Prudent', quote:'L\'opérationnel multi-pays est 3x plus complexe que le national. Support multilingue, facturation locale, fuseaux — tout est à construire.', reasoning:[{step:'Analyse de la complexité opérationnelle',detail:'Support client : 3 langues, 3 fuseaux, législations différentes. Facturation : TVA et régimes fiscaux différents par pays.',color:'#ef4444'},{step:'Évaluation des ressources nécessaires',detail:'Hub opérationnel EU recommandé (Amsterdam ou Dublin). EU Operations Manager à recruter en priorité absolue.',color:'#f59e0b'},{step:'Séquençage opérationnel',detail:'L\'Allemagne seule représente déjà 60% de la complexité totale. Valider sur DE avant d\'ouvrir ES + IT.',color:'#f59e0b'},{step:'Conclusion',detail:'Favorable à une approche séquencée. Condition : hub opérationnel EU défini et EU Ops Manager recruté avant M+3.',color:'#10b981'}], docs:[{icon:'🗺️',name:'Analyse complexité opé. multi-pays',meta:'Opérations · Jan 2025',finding:'3x plus complexe que le national documenté'},{icon:'💶',name:'Analyse TVA et fiscalité EU',meta:'Finance + Legal · Jan 2025',finding:'3 régimes fiscaux différents'},{icon:'🏢',name:'Benchmark hub opérationnel EU',meta:'Opérations · Fév 2025',finding:'Amsterdam ou Dublin : meilleures options'}], keyPoints:['Définir le hub opérationnel EU avant le lancement','Recruter un EU Operations Manager en priorité','Valider sur l\'Allemagne avant d\'étendre à ES + IT','Standardiser les processus avant de les localiser'], tensions:[{type:'ok',role:'CTO',desc:'Accord sur la séquence : DE d\'abord, ES + IT ensuite.'},{type:'with',role:'CMO',desc:'CMO veut aller vite sur 3 pays pour capter l\'opportunité. COO insiste sur la nécessité de séquencer.'}] },
+      cmo:{ stance:'support', stanceLabel:'Favorable', quote:'On reçoit déjà 45 leads/mois organiques d\'Allemagne. L\'ICP EU est identique à 90% au profil français. Le go-to-market sera efficace.', reasoning:[{step:'Analyse de la demande inbound',detail:'45 leads organiques/mois depuis DE sans action locale. Signal fort : la demande existe sans effort. Activation immédiate possible.',color:'#10b981'},{step:'Analyse de l\'ICP EU',detail:'Profil client EU identique à 90% au profil FR. Même taille d\'entreprise, mêmes usages, même process d\'achat.',color:'#10b981'},{step:'Évaluation du go-to-market',detail:'Un Country Manager avec réseau établi en DE peut activer 20-30 entreprises en 6 mois. Pipeline estimé : 3-4M€ an 1.',color:'#4f46e5'},{step:'Conclusion',detail:'Lancement recommandé. Priorité absolue à l\'Allemagne. Recruter un Country Manager DE avec réseau établi.',color:'#10b981'}], docs:[{icon:'📥',name:'Analyse leads inbound DE jan. 2025',meta:'Marketing · Jan 2025',finding:'45 leads/mois — sans aucun effort local'},{icon:'🎯',name:'Analyse ICP EU vs FR',meta:'Marketing · Déc 2024',finding:'90% de similarité — même segment, mêmes usages'},{icon:'💰',name:'Modèle pipeline Country Manager DE',meta:'Sales · Fév 2025',finding:'3-4M€ pipeline estimé an 1 avec bon CM'}], keyPoints:['Recruter un Country Manager DE avec réseau établi en priorité 1','Activer immédiatement les 45 leads inbound existants','Adapter les contenus en Deutsch avant tout autre marché','Utiliser les 3 clients pilotes FR comme références EU'], tensions:[{type:'ok',role:'CEO',desc:'Alignement fort sur l\'opportunité et la priorité à l\'Allemagne.'},{type:'with',role:'COO',desc:'Désaccord sur le rythme : CMO veut 3 pays rapidement, COO demande de valider l\'Allemagne d\'abord.'}] },
+      chro:{ stance:'caution', stanceLabel:'Prudent', quote:'3 législations différentes, 18 recrutements locaux en 2 mois : il faut un EOR pour DE et IT, et 5-6 mois minimum.', reasoning:[{step:'Analyse du droit du travail EU',detail:'Allemagne (KSchG), Espagne (ET), Italie (D.Lgs 23/2015) : 3 législations très différentes. Risque de non-conformité élevé.',color:'#ef4444'},{step:'Évaluation des délais de recrutement',detail:'18 profils locaux dans 3 pays en 2 mois : irréaliste. Délai réaliste : 5-6 mois avec EOR + cabinet local.',color:'#f59e0b'},{step:'Solution EOR recommandée',detail:'Employer of Record (EOR) pour DE et IT : réduit le risque légal et permet de recruter en 3-4 semaines vs 3-4 mois.',color:'#10b981'},{step:'Conclusion',detail:'Favorable avec EOR pour DE et IT, recrutements lancés 3 mois avant les dates de lancement prévues.',color:'#f59e0b'}], docs:[{icon:'⚖️',name:'Droit du travail DE / ES / IT',meta:'Juridique · Jan 2025',finding:'3 régimes très différents — risque de non-conformité'},{icon:'🏢',name:'Analyse EOR vs filiale',meta:'RH + Juridique · Fév 2025',finding:'EOR recommandé : 3-4 semaines vs 3-4 mois'},{icon:'⏳',name:'Benchmark recrutement commercial EU',meta:'RH · Fév 2025',finding:'5-6 mois réalistes pour 18 profils locaux'}], keyPoints:['Mandater un EOR pour DE et IT — décision urgente','Lancer les recrutements 3 mois avant les dates de lancement','Adapter package comp & benefits au marché local (très différent FR)','Réviser le planning : 2 mois pour 18 recrutements est irréaliste'], tensions:[{type:'with',role:'CEO',desc:'Le planning CEO prévoit 2 mois pour les recrutements. CHRO maintient que 5-6 mois est la réalité avec EOR.'},{type:'ok',role:'CFO',desc:'Accord sur l\'approche séquencée pour réduire le risque légal et financier simultanément.'}] },
+    }
+  }
+];
+
+// ──────────────────────────────────────────
+// STATE
+// ──────────────────────────────────────────
+let selectedScenario = null;
+let activeRoles = ['ceo','cfo','cto','coo'];
+
+// ──────────────────────────────────────────
+// NAVIGATION
+// ──────────────────────────────────────────
+function goToStep(n) {
+  document.querySelectorAll('.step-panel').forEach((p,i) => p.classList.toggle('active', i===n-1));
+  ['pip1','pip2','pip3','pip4'].forEach((id,i) => {
+    const pip = document.getElementById(id);
+    pip.classList.remove('active','done');
+    if (i+1 < n) pip.classList.add('done');
+    if (i+1 === n) pip.classList.add('active');
+  });
+  document.getElementById('stepLabel').textContent = `Étape ${n} / 4`;
+  if (n===3) startThinking();
+  window.scrollTo(0,0);
+}
+
+function selectScenario(id, el) {
+  document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedScenario = id;
+  document.getElementById('btn1').disabled = false;
+}
+
+function toggleRole(el, role) {
+  el.classList.toggle('active');
+  activeRoles = activeRoles.includes(role) ? activeRoles.filter(r=>r!==role) : [...activeRoles, role];
+}
+
+function restart() {
+  selectedScenario = null;
+  activeRoles = ['ceo','cfo','cto','coo'];
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('selected'));
+  document.querySelectorAll('.role-pill').forEach(p=>{
+    p.classList.toggle('active', ['ceo','cfo','cto','coo'].includes(p.dataset.role));
+  });
+  document.getElementById('btn1').disabled = true;
+  goToStep(1);
+}
+
+// ──────────────────────────────────────────
+// THINKING — per twin, sequential
+// ──────────────────────────────────────────
+function startThinking() {
+  const roles = activeRoles.filter(r => SCENARIOS[selectedScenario].twins[r]);
+  const wrap = document.getElementById('thinkingWrap');
+  wrap.innerHTML = '';
+
+  // Build blocks
+  roles.forEach(role => {
+    const m = ROLE_META[role];
+    const steps = TWIN_THINKING[role];
+    wrap.innerHTML += `
+      <div class="twin-thinking-block" id="tb_${role}">
+        <div class="twin-thinking-header">
+          <div class="twin-th-avatar">${m.emoji}</div>
+          <div>
+            <div class="twin-th-name" style="color:${m.color}">${m.name}</div>
+            <div class="twin-th-role">${m.title}</div>
+          </div>
+          <div class="twin-th-status" id="ts_${role}">En attente…</div>
+        </div>
+        <div class="twin-th-steps" id="tsteps_${role}">
+          ${steps.map((s,i) => `
+            <div class="th-step" id="tst_${role}_${i}">
+              <span class="th-step-icon">${s.icon}</span>
+              <div class="th-step-body">
+                <div class="th-step-label">${s.label}</div>
+                <div class="th-step-detail" style="display:none;">${s.detail}</div>
+                <div class="doc-chips" id="chips_${role}_${i}">
+                  ${s.docs.map(d=>`<span class="doc-chip">${d}</span>`).join('')}
+                </div>
+                <div class="th-step-bar"><div class="th-step-fill" id="tf_${role}_${i}"></div></div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  });
+
+  // Overall progress
+  const total = roles.length * 4; // 4 steps per twin
+  let done = 0;
+  const updateProgress = () => {
+    done++;
+    const pct = Math.round(done / total * 100);
+    document.getElementById('opFill').style.width = pct + '%';
+    document.getElementById('opPct').textContent = pct + '%';
+    if (pct < 40) document.getElementById('opText').textContent = 'Consultation des sources…';
+    else if (pct < 70) document.getElementById('opText').textContent = 'Analyse en cours…';
+    else if (pct < 95) document.getElementById('opText').textContent = 'Croisement des perspectives…';
+    else document.getElementById('opText').textContent = 'Finalisation…';
+  };
+
+  // Animate sequentially
+  let ri = 0;
+  function nextRole() {
+    if (ri >= roles.length) {
+      setTimeout(() => { goToStep(4); renderResults(); }, 700);
+      return;
+    }
+    const role = roles[ri];
+    const block = document.getElementById(`tb_${role}`);
+    const statusEl = document.getElementById(`ts_${role}`);
+    block.classList.add('active-block');
+    block.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    statusEl.className = 'twin-th-status thinking';
+    statusEl.innerHTML = '<div class="pulse-dot"></div> Analyse en cours…';
+
+    let si = 0;
+    function nextStep() {
+      if (si >= 4) {
+        block.classList.remove('active-block');
+        block.classList.add('done-block');
+        statusEl.className = 'twin-th-status done';
+        statusEl.innerHTML = '<div class="check-dot">✓</div> Terminé';
+        ri++;
+        setTimeout(nextRole, 300);
+        return;
+      }
+      const stepEl = document.getElementById(`tst_${role}_${si}`);
+      const fillEl = document.getElementById(`tf_${role}_${si}`);
+      const detailEl = stepEl.querySelector('.th-step-detail');
+      const chips = stepEl.querySelectorAll('.doc-chip');
+
+      stepEl.classList.add('active');
+      detailEl.style.display = 'block';
+
+      // Animate chips one by one
+      chips.forEach((chip, ci) => {
+        setTimeout(() => chip.classList.add('visible'), ci * 250);
+      });
+
+      setTimeout(() => {
+        fillEl.style.width = '100%';
+      }, 200);
+
+      setTimeout(() => {
+        fillEl.classList.add('done');
+        stepEl.classList.remove('active');
+        stepEl.classList.add('done');
+        updateProgress();
+        si++;
+        setTimeout(nextStep, 200);
+      }, 1400);
+    }
+    nextStep();
+  }
+  nextRole();
+}
+
+// ──────────────────────────────────────────
+// RENDER RESULTS
+// ──────────────────────────────────────────
+const ROLE_COLORS = { ceo:'#f59e0b', cfo:'#10b981', cto:'#4f46e5', coo:'#8b5cf6', cmo:'#ec4899', chro:'#f97316' };
+
+function renderResults() {
+  const sc = SCENARIOS[selectedScenario];
+
+  const pillClass = `consensus-${sc.consensusType}`;
+  const pillIcon = sc.consensusType==='high' ? '✅' : sc.consensusType==='med' ? '⚠️' : '🔴';
+  document.getElementById('consensusPill').innerHTML = `<div class="consensus-pill ${pillClass}">${pillIcon} ${sc.consensusLabel} — ${sc.consensus}% d'alignement</div>`;
+  document.getElementById('consensusDesc').textContent = sc.consensusDesc;
+
+  const barColors = { high:'#10b981', med:'#f59e0b', low:'#ef4444' };
+  const fill = document.getElementById('tensionFill');
+  fill.style.background = barColors[sc.consensusType];
+  setTimeout(() => { fill.style.width = sc.consensus + '%'; }, 100);
+
+  document.getElementById('divergenceBox').innerHTML = `
+    <div class="div-title">⚡ Points de tension entre les jumeaux</div>
+    ${sc.divergences.map(d=>`<div class="div-item"><span>•</span>${d}</div>`).join('')}
+  `;
+  document.getElementById('alignBox').innerHTML = `
+    <div class="align-title">🤝 Points de convergence</div>
+    ${sc.alignements.map(a=>`<div class="align-item"><span></span>${a}</div>`).join('')}
+  `;
+
+  const roles = activeRoles.filter(r => sc.twins[r]);
+  const stanceBadge = { support:'badge-green', caution:'badge-yellow', oppose:'badge-red' };
+  const stanceLabel = { support:'✓ Favorable', caution:'◐ Prudent', oppose:'✗ Réserve' };
+  const grid = document.getElementById('resultsGrid');
+  grid.style.gridTemplateColumns = roles.length <= 2 ? '1fr 1fr' : roles.length === 3 ? '1fr 1fr 1fr' : 'repeat(3, 1fr)';
+
+  grid.innerHTML = roles.map(role => {
+    const t = sc.twins[role];
+    const m = ROLE_META[role];
+    const col = ROLE_COLORS[role];
+    return `
+      <div class="twin-result" onclick="openDrawer('${role}')">
+        <div class="twin-top">
+          <div style="font-size:22px;margin-bottom:4px;">${m.emoji}</div>
+          <div class="twin-role" style="color:${col}">${m.name.split(' ')[1]} — ${role.toUpperCase()}</div>
+          <div class="twin-stance-badge ${stanceBadge[t.stance]}">${stanceLabel[t.stance]}</div>
+        </div>
+        <div class="twin-body">
+          <div class="twin-quote">${t.quote}</div>
+          <div class="twin-see-more">Voir le raisonnement complet →</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ──────────────────────────────────────────
+// DRAWER
+// ──────────────────────────────────────────
+function openDrawer(role) {
+  const sc = SCENARIOS[selectedScenario];
+  const t = sc.twins[role];
+  const m = ROLE_META[role];
+  const col = ROLE_COLORS[role];
+  const stanceBadge = { support:'badge-green', caution:'badge-yellow', oppose:'badge-red' };
+  const stanceLabel = { support:'✓ Favorable', caution:'◐ Prudent', oppose:'✗ Réserve' };
+  const stanceBg = { support:{bg:'#f0fdf4',border:'#bbf7d0',text:'#065f46'}, caution:{bg:'#fffbeb',border:'#fde68a',text:'#92400e'}, oppose:{bg:'#fee2e2',border:'#fecaca',text:'#991b1b'} };
+  const s = stanceBg[t.stance];
+  const stanceDesc = { support:'Ce jumeau soutient la décision et recommande d\'avancer.', caution:'Ce jumeau soutient la direction mais identifie des conditions préalables.', oppose:'Ce jumeau émet des réserves significatives et demande des garanties.' };
+
+  document.getElementById('dAvatar').textContent = m.emoji;
+  document.getElementById('dRole').textContent = `${role.toUpperCase()} · ${m.title}`;
+  document.getElementById('dRole').style.color = col;
+  document.getElementById('dName').textContent = m.name;
+  document.getElementById('dStanceBadge').innerHTML = `<div class="twin-stance-badge ${stanceBadge[t.stance]}" style="margin-top:4px;">${stanceLabel[t.stance]}</div>`;
+
+  // Build drawer body
+  let html = '';
+
+  // Position
+  html += `<div>
+    <div class="drawer-section-title">Position sur la décision</div>
+    <div class="stance-big" style="background:${s.bg};border-color:${s.border};">
+      <div class="stance-big-icon">${t.stance==='support'?'✅':t.stance==='caution'?'⚠️':'🔴'}</div>
+      <div><div class="stance-big-label" style="color:${s.text}">${stanceLabel[t.stance]}</div><div class="stance-big-desc" style="color:${s.text};opacity:.8;">${stanceDesc[t.stance]}</div></div>
+    </div>
+    <div class="drawer-quote" style="margin-top:12px;">"${t.quote}"</div>
+  </div>`;
+
+  // Reasoning timeline
+  html += `<div>
+    <div class="drawer-section-title">Raisonnement étape par étape</div>
+    <div class="reasoning-timeline">`;
+  t.reasoning.forEach((r, i) => {
+    const isLast = i === t.reasoning.length - 1;
+    html += `<div class="rt-item">
+      <div class="rt-left">
+        <div class="rt-dot" style="background:${r.color}"></div>
+        ${!isLast ? '<div class="rt-line"></div>' : ''}
+      </div>
+      <div class="rt-right">
+        <div class="rt-step-name">${r.step}</div>
+        <div class="rt-step-detail">${r.detail}</div>
+      </div>
+    </div>`;
+  });
+  html += `</div></div>`;
+
+  // Documents consulted
+  html += `<div>
+    <div class="drawer-section-title">Documents & données consultés</div>
+    <div class="doc-list">`;
+  t.docs.forEach(d => {
+    html += `<div class="doc-item">
+      <div class="doc-icon">${d.icon}</div>
+      <div class="doc-info">
+        <div class="doc-name">${d.name}</div>
+        <div class="doc-meta">${d.meta}</div>
+        <div class="doc-finding">→ ${d.finding}</div>
+      </div>
+    </div>`;
+  });
+  html += `</div></div>`;
+
+  // Key points
+  html += `<div>
+    <div class="drawer-section-title">Points clés & recommandations</div>
+    <div class="key-points">`;
+  t.keyPoints.forEach(kp => {
+    html += `<div class="kp-item"><div class="kp-dot" style="background:${col}"></div>${kp}</div>`;
+  });
+  html += `</div></div>`;
+
+  // Tensions avec les autres
+  html += `<div>
+    <div class="drawer-section-title">Convergences & tensions avec les autres</div>`;
+  t.tensions.forEach(ten => {
+    const cls = ten.type === 'with' ? 'tension-with' : 'tension-ok';
+    const icon = ten.type === 'with' ? '⚡' : '🤝';
+    html += `<div class="tension-item ${cls}"><span>${icon}</span><span><strong>${ten.role.toUpperCase()}</strong> — ${ten.desc}</span></div>`;
+  });
+  html += `</div>`;
+
+  document.getElementById('drawerBody').innerHTML = html;
+  document.getElementById('drawerOverlay').classList.add('open');
+  document.getElementById('drawer').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDrawer() {
+  document.getElementById('drawerOverlay').classList.remove('open');
+  document.getElementById('drawer').classList.remove('open');
+  document.body.style.overflow = '';
+}
+</script>
+</body>
+</html>
